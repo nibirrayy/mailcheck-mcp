@@ -41,7 +41,24 @@ Add to your MCP client config:
 }
 ```
 
+**Claude Code:**
+```bash
+claude mcp add mailcheck -- npx -y mailcheck-mcp
+```
+
 **Claude Desktop** (`claude_desktop_config.json`):
+```json
+{
+  "mcpServers": {
+    "mailcheck": {
+      "command": "npx",
+      "args": ["-y", "mailcheck-mcp"]
+    }
+  }
+}
+```
+
+**Cursor** (`.cursor/mcp.json`):
 ```json
 {
   "mcpServers": {

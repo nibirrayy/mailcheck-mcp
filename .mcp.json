@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "mailcheck": {
+      "command": "npx",
+      "args": ["-y", "mailcheck-mcp"]
+    }
+  }
+}

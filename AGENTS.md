@@ -36,6 +36,27 @@ Tests live in `src/__tests__/**/*.test.ts`. Tests mock `deep-email-validator` en
 
 tsconfig excludes `src/__tests__` — test files are **not type-checked** by `npm run typecheck`.
 
+## Installation for agents
+
+Any MCP-compatible tool can use this server. Configuration:
+
+**Claude Code:**
+```bash
+claude mcp add mailcheck -- npx -y mailcheck-mcp
+```
+
+**Any tool (generic config):**
+```json
+{
+  "mcpServers": {
+    "mailcheck": {
+      "command": "npx",
+      "args": ["-y", "mailcheck-mcp"]
+    }
+  }
+}
+```
+
 ## Distribution
 
 Published as `mailcheck-mcp` on npm. Users configure it as an MCP server:
