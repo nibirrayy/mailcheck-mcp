@@ -27,6 +27,8 @@ npx mailcheck-mcp
 
 ## Configuration
 
+### As an MCP Server
+
 Add to your MCP client config:
 
 **OpenCode** (`opencode.json`):
@@ -68,6 +70,33 @@ claude mcp add mailcheck -- npx -y mailcheck-mcp
     }
   }
 }
+```
+
+### As a Skill (lower token cost)
+
+For tools that support skills (OpenCode, Claude Code, etc.), copy the skill directory:
+
+```bash
+# OpenCode
+cp -r skills/mailcheck/ ~/.config/opencode/skills/mailcheck/
+
+# Claude Code
+cp -r skills/mailcheck/ .claude/skills/mailcheck/
+
+# Generic (agents spec)
+cp -r skills/mailcheck/ .agents/skills/mailcheck/
+```
+
+The skill runs on-demand — no MCP server needed. It uses a standalone `validate.mjs` script that auto-installs its dependency on first use.
+
+**Single email:**
+```bash
+node skills/mailcheck/validate.mjs user@example.com
+```
+
+**Batch (up to 50):**
+```bash
+echo '["a@gmail.com", "b@gmail.com"]' | node skills/mailcheck/validate.mjs --stdin
 ```
 
 ## Tools

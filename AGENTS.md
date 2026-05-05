@@ -57,17 +57,26 @@ claude mcp add mailcheck -- npx -y mailcheck-mcp
 }
 ```
 
+## Skill
+
+This repo also ships a standalone skill in `skills/mailcheck/`. It works without the MCP server — agents run `validate.mjs` via bash. The script auto-installs `deep-email-validator` on first use.
+
+To install the skill for a user, copy the skill directory to their tool's skills path:
+
+```bash
+# OpenCode
+cp -r skills/mailcheck/ ~/.config/opencode/skills/mailcheck/
+
+# Claude Code
+cp -r skills/mailcheck/ .claude/skills/mailcheck/
+
+# Generic (agents spec)
+cp -r skills/mailcheck/ .agents/skills/mailcheck/
+```
+
 ## Distribution
 
-Published as `mailcheck-mcp` on npm. Users configure it as an MCP server:
+Published as `mailcheck-mcp` on npm. Two usage options:
 
-```json
-{
-  "mcpServers": {
-    "mailcheck": {
-      "command": "npx",
-      "args": ["-y", "mailcheck-mcp"]
-    }
-  }
-}
-```
+1. **MCP server** — `npx -y mailcheck-mcp` (always-on, higher token cost)
+2. **Skill** — copy `skills/mailcheck/` to skills directory (on-demand, lower token cost)
