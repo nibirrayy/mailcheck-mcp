@@ -2,17 +2,18 @@ import { McpServer, StdioServerTransport } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { validateEmail } from "./tools/validate-email.js";
 import { validateEmails } from "./tools/validate-emails.js";
+import { suggestEmails } from "./tools/suggest-emails.js";
 
 const server = new McpServer({
   name: "mailcheck-mcp",
-  version: "0.1.0",
+  version: "0.2.0",
 });
 
 server.registerTool(
   "validate_email",
   {
     description:
-      "Validate a single email address. Checks format, typos, disposable providers, DNS MX records, and SMTP mailbox existence. Returns a detailed breakdown of each check.",
+      "Validate a single email address. Checks format, typos, disposable providers, DNS MX records, SMTP mailbox existence, catch-all domains, role-based addresses, and free providers. Returns a deliverability score (0-100) and detailed breakdown.",
     inputSchema: z.object({
       email: z
         .string()
@@ -42,6 +43,31 @@ server.registerTool(
   },
   async ({ emails }) => {
     const result = await validateEmails(emails);
+    return {
+      content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
+    };
+  },
+);
+
+server.registerTool(
+  "suggest_emails",
+  {
+    description:
+      "Given a domain and a person's name, generate and validate common email patterns (first.last@, flast@, first@, etc.). Returns ranked suggestions with scores. Useful for finding the right email format at a company for cold outreach.",
+    inputSchema: z.object({
+      domain: z
+        .string()
+        .describe("The company domain (e.g., 'company.com')"),
+      firstName: z
+        .string()
+        .describe("Person's first name"),
+      lastName: z
+        .string()
+        .describe("Person's last name"),
+    }),
+  },
+  async ({ domain, firstName, lastName }) => {
+    const result = await suggestEmails(domain, firstName, lastName);
     return {
       content: [{ type: "text", text: JSON.stringify(result, null, 2) }],
     };

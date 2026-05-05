@@ -13,14 +13,15 @@ No linting or formatting tooling is configured.
 
 ## Architecture
 
-MCP server (`mailcheck-mcp`) exposing two tools over stdio transport:
+MCP server (`mailcheck-mcp`) exposing three tools over stdio transport:
 
-- `validate_email` — single email → detailed per-check result
+- `validate_email` — single email → detailed per-check result + deliverability score (0–100)
 - `validate_emails` — batch (max 50, concurrency 5) → array + summary
+- `suggest_emails` — given domain + name, generate & validate common email patterns
 
-Entry point: `src/index.ts`. Tool logic in `src/tools/`. Types in `src/types.ts`.
+Entry point: `src/index.ts`. Tool logic in `src/tools/`. Supporting checks in `src/lib/`. Types in `src/types.ts`.
 
-Core validation is delegated to `deep-email-validator` (v0.1.27) which runs: format → typo → disposable → DNS MX → SMTP RCPT TO.
+Core validation is delegated to `deep-email-validator` (v0.1.27) which runs: format → typo → disposable → DNS MX → SMTP RCPT TO. Additional checks implemented in `src/lib/`: catch-all detection, role-based detection, free provider detection, deliverability scoring.
 
 ## Key constraints
 

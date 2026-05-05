@@ -1,0 +1,45 @@
+const FREE_PROVIDERS = new Set([
+  "aol.com",
+  "blueyonder.co.uk",
+  "btinternet.com",
+  "btopenworld.com",
+  "gmail.com",
+  "googlemail.com",
+  "gmx.com",
+  "gmx.net",
+  "gmx.us",
+  "hotmail.co.uk",
+  "hotmail.com",
+  "hotmail.fr",
+  "icloud.com",
+  "inbox.com",
+  "live.com",
+  "live.co.uk",
+  "mail.com",
+  "mail.ru",
+  "me.com",
+  "msn.com",
+  "outlook.com",
+  "protonmail.com",
+  "proton.me",
+  "qq.com",
+  "rediffmail.com",
+  "seznam.cz",
+  "t-online.de",
+  "yahoo.co.id",
+  "yahoo.co.in",
+  "yahoo.co.uk",
+  "yahoo.com",
+  "yahoo.fr",
+  "yandex.com",
+  "yandex.ru",
+  "ymail.com",
+  "zoho.com",
+  "zoho.eu",
+]);
+
+export function isFreeProvider(email: string): boolean {
+  const domain = email.split("@")[1]?.toLowerCase();
+  if (!domain) return false;
+  return FREE_PROVIDERS.has(domain);
+}

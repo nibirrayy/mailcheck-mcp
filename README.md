@@ -1,6 +1,6 @@
 # mailcheck-mcp
 
-An [MCP (Model Context Protocol)](https://modelcontextprotocol.io) server that validates email addresses with full SMTP verification.
+An [MCP (Model Context Protocol)](https://modelcontextprotocol.io) server that validates email addresses with full SMTP verification, catch-all detection, and email pattern suggestion for cold outreach.
 
 Works with any MCP-compatible client — OpenCode, Claude Desktop, Cursor, Windsurf, and more.
 
@@ -11,6 +11,11 @@ Works with any MCP-compatible client — OpenCode, Claude Desktop, Cursor, Winds
 - **Disposable email detection** — flags temporary/throwaway providers
 - **DNS MX lookup** — verifies the domain has mail server records
 - **SMTP mailbox verification** — connects to the mail server to check if the inbox exists
+- **Catch-all detection** — detects domains that accept all addresses (makes SMTP unreliable)
+- **Role-based detection** — identifies team inboxes (info@, support@, hr@)
+- **Free provider detection** — flags gmail.com, yahoo.com, etc.
+- **Deliverability score** — 0–100 score based on all checks
+- **Email suggestion** — given a name + domain, generates and validates common patterns
 - **Batch support** — validate up to 50 emails in a single call
 
 ## Installation
@@ -99,11 +104,16 @@ node skills/mailcheck/validate.mjs user@example.com
 echo '["a@gmail.com", "b@gmail.com"]' | node skills/mailcheck/validate.mjs --stdin
 ```
 
+**Suggest email patterns:**
+```bash
+node skills/mailcheck/validate.mjs --suggest company.com John Doe
+```
+
 ## Tools
 
 ### `validate_email`
 
-Validates a single email address.
+Validates a single email address with all checks and a deliverability score.
 
 **Input:**
 | Parameter | Type | Description |
@@ -113,18 +123,34 @@ Validates a single email address.
 **Example result:**
 ```json
 {
-  "email": "user@example.com",
+  "email": "john.doe@company.com",
   "valid": false,
   "reason": "smtp",
+  "score": 65,
   "checks": {
     "format": { "valid": true },
     "typo": { "valid": true },
     "disposable": { "valid": true },
     "mx": { "valid": true },
-    "smtp": { "valid": false, "reason": "Mailbox not found." }
+    "smtp": { "valid": false, "reason": "Mailbox not found." },
+    "catchAll": { "valid": false, "isCatchAll": true, "reason": "Domain accepts all addresses (catch-all)" },
+    "role": { "valid": true, "isRole": false },
+    "free": { "valid": true, "isFree": false }
   }
 }
 ```
+
+**Score breakdown:**
+| Factor | Penalty |
+|--------|---------|
+| Format invalid | -100 (score = 0) |
+| Typo detected | -20 |
+| Disposable provider | -30 |
+| MX record missing | -100 (score = 0) |
+| SMTP mailbox not found | -20 |
+| Catch-all domain | -15 |
+| Free provider | -5 |
+| Role-based address | -5 |
 
 ### `validate_emails`
 
@@ -139,8 +165,8 @@ Validates a batch of email addresses (max 50).
 ```json
 {
   "results": [
-    { "email": "alice@gmail.com", "valid": true, "reason": null, "checks": { "..." : "..." } },
-    { "email": "bob@invalid.xyz", "valid": false, "reason": "mx", "checks": { "..." : "..." } }
+    { "email": "alice@company.com", "valid": true, "score": 100, "reason": null, "checks": { "..." : "..." } },
+    { "email": "bob@invalid.xyz", "valid": false, "score": 0, "reason": "mx", "checks": { "..." : "..." } }
   ],
   "summary": {
     "total": 2,
@@ -151,9 +177,37 @@ Validates a batch of email addresses (max 50).
 }
 ```
 
+### `suggest_emails`
+
+Given a company domain and a person's name, generates and validates common email patterns. Useful for finding the right email format for cold outreach.
+
+**Input:**
+| Parameter | Type | Description |
+|-----------|------|-------------|
+| `domain` | `string` | The company domain (e.g., `company.com`) |
+| `firstName` | `string` | Person's first name |
+| `lastName` | `string` | Person's last name |
+
+**Example result:**
+```json
+{
+  "domain": "company.com",
+  "person": { "firstName": "John", "lastName": "Doe" },
+  "catchAll": false,
+  "bestGuess": "john.doe@company.com",
+  "suggestions": [
+    { "email": "john.doe@company.com", "pattern": "first.last", "score": 90, "valid": true, "reason": null },
+    { "email": "jdoe@company.com", "pattern": "flast", "score": 90, "valid": true, "reason": null },
+    { "email": "john@company.com", "pattern": "first", "score": 30, "valid": false, "reason": "smtp" }
+  ]
+}
+```
+
+**Patterns tested:** `first.last`, `firstlast`, `first`, `flast`, `firstl`, `first_last`, `f.last`, `last`, `first-last`
+
 ## SMTP Verification Limitations
 
-SMTP-based mailbox verification is a best-effort check. Some providers (Gmail, Yahoo, Outlook) accept all `RCPT TO` commands or block verification entirely, making it impossible to confirm whether a specific inbox exists. For these providers, the SMTP check may return `null` or `true` even for nonexistent addresses.
+SMTP-based mailbox verification is a best-effort check. Some providers (Gmail, Yahoo, Outlook) accept all `RCPT TO` commands or block verification entirely, making it impossible to confirm whether a specific inbox exists. The catch-all detection helps identify these domains — when `isCatchAll` is true, SMTP results are inconclusive.
 
 ## Requirements
 
