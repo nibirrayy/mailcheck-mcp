@@ -125,35 +125,70 @@ async function validateEmail(email) {
   return { email, valid: result.valid, reason: result.reason ?? null, score, checks };
 }
 
-function generatePatterns(firstName, lastName, domain) {
-  const first = firstName.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const last = lastName.toLowerCase().replace(/[^a-z0-9]/g, "");
-  const f = first.charAt(0);
-  const l = last.charAt(0);
-  return [
-    { email: `${first}.${last}@${domain}`, pattern: "first.last" },
-    { email: `${first}${last}@${domain}`, pattern: "firstlast" },
-    { email: `${first}@${domain}`, pattern: "first" },
-    { email: `${f}${last}@${domain}`, pattern: "flast" },
-    { email: `${first}${l}@${domain}`, pattern: "firstl" },
-    { email: `${first}_${last}@${domain}`, pattern: "first_last" },
-    { email: `${f}.${last}@${domain}`, pattern: "f.last" },
-    { email: `${last}@${domain}`, pattern: "last" },
-    { email: `${first}-${last}@${domain}`, pattern: "first-last" },
-  ];
+const NICKNAMES = {
+  alexander: ["alex"], andrew: ["andy", "drew"], anthony: ["tony"],
+  benjamin: ["ben"], christopher: ["chris"], daniel: ["dan", "danny"],
+  david: ["dave"], edward: ["ed", "ted"], elizabeth: ["liz", "beth"],
+  frederick: ["fred", "freddy"], gregory: ["greg"], henry: ["hank"],
+  james: ["jim", "jimmy"], jennifer: ["jen", "jenny"], jessica: ["jess"],
+  joseph: ["joe", "joey"], katherine: ["kate", "kathy", "kat"],
+  lawrence: ["larry"], margaret: ["maggie", "meg"], matthew: ["matt"],
+  michael: ["mike"], nicholas: ["nick"], patricia: ["pat"], patrick: ["pat"],
+  raymond: ["ray"], richard: ["rich", "rick"], robert: ["rob", "bob"],
+  samuel: ["sam"], stephen: ["steve"], steven: ["steve"],
+  theodore: ["ted", "teddy"], thomas: ["tom", "tommy"], timothy: ["tim"],
+  victoria: ["vicky"], william: ["will", "bill", "billy"],
+};
+
+function getNicknames(name) {
+  const lower = name.toLowerCase().replace(/[^a-z]/g, "");
+  return NICKNAMES[lower] ? [lower, ...NICKNAMES[lower]] : [lower];
 }
 
+const PATTERNS = [
+  { pattern: "first.last", weight: 70, gen: (f, l, d) => `${f}.${l}@${d}` },
+  { pattern: "flast", weight: 65, gen: (f, l, d) => `${f.charAt(0)}${l}@${d}` },
+  { pattern: "first", weight: 55, gen: (f, _l, d) => `${f}@${d}` },
+  { pattern: "firstlast", weight: 50, gen: (f, l, d) => `${f}${l}@${d}` },
+  { pattern: "f.last", weight: 50, gen: (f, l, d) => `${f.charAt(0)}.${l}@${d}` },
+  { pattern: "first_last", weight: 45, gen: (f, l, d) => `${f}_${l}@${d}` },
+  { pattern: "first.l", weight: 45, gen: (f, l, d) => `${f}.${l.charAt(0)}@${d}` },
+  { pattern: "lastfirst", weight: 45, gen: (f, l, d) => `${l}${f}@${d}` },
+  { pattern: "last.first", weight: 45, gen: (f, l, d) => `${l}.${f}@${d}` },
+  { pattern: "lastf", weight: 45, gen: (f, l, d) => `${l}${f.charAt(0)}@${d}` },
+  { pattern: "first-last", weight: 45, gen: (f, l, d) => `${f}-${l}@${d}` },
+  { pattern: "last", weight: 45, gen: (_f, l, d) => `${l}@${d}` },
+  { pattern: "f-last", weight: 40, gen: (f, l, d) => `${f.charAt(0)}-${l}@${d}` },
+  { pattern: "last_first", weight: 40, gen: (f, l, d) => `${l}_${f}@${d}` },
+  { pattern: "fl", weight: 35, gen: (f, l, d) => `${f.charAt(0)}${l.charAt(0)}@${d}` },
+  { pattern: "l-first", weight: 35, gen: (f, l, d) => `${l.charAt(0)}-${f}@${d}` },
+];
+
 async function suggestEmails(domain, firstName, lastName) {
-  const patterns = generatePatterns(firstName, lastName, domain);
+  const firstNames = getNicknames(firstName);
+  const cleanLast = lastName.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const seen = new Set();
+  const candidates = [];
+
+  for (const first of firstNames) {
+    for (const { pattern, weight, gen } of PATTERNS) {
+      const email = gen(first, cleanLast, domain);
+      if (!seen.has(email.toLowerCase())) {
+        seen.add(email.toLowerCase());
+        candidates.push({ email, pattern, weight });
+      }
+    }
+  }
+
   const { validate } = await import(join(DEPS_DIR, "deep-email-validator", "dist", "index.js"));
 
-  const suggestions = await Promise.all(patterns.map(async ({ email, pattern }) => {
+  const suggestions = await Promise.all(candidates.map(async ({ email, pattern, weight }) => {
     try {
       const result = await validate({ email, validateRegex: true, validateMx: true, validateTypo: false, validateDisposable: false, validateSMTP: true });
-      let score = 50;
+      let score = weight;
       if (result.validators.mx?.valid !== false) score += 10;
-      if (result.valid === true) score += 30;
-      else if (result.valid === false && result.reason === "smtp") score -= 20;
+      if (result.valid === true) score += 20;
+      else if (result.valid === false && result.reason === "smtp") score -= 15;
       if (isRoleEmail(email)) score -= 5;
       if (isFreeProvider(email)) score -= 5;
       return { email, pattern, score: Math.max(0, Math.min(100, score)), valid: result.valid, reason: result.reason ?? null };

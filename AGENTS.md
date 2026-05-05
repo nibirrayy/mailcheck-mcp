@@ -13,11 +13,11 @@ No linting or formatting tooling is configured.
 
 ## Architecture
 
-MCP server (`mailcheck-mcp`) exposing three tools over stdio transport:
+MCP server (`mailcheck-mcp`) exposing three tools over stdio or HTTP transport:
 
 - `validate_email` — single email → detailed per-check result + deliverability score (0–100)
 - `validate_emails` — batch (max 50, concurrency 5) → array + summary
-- `suggest_emails` — given domain + name, generate & validate common email patterns
+- `suggest_emails` — given domain + name, generate & validate common email patterns (16 patterns, nickname variants, frequency-weighted scoring)
 
 Entry point: `src/index.ts`. Tool logic in `src/tools/`. Supporting checks in `src/lib/`. Types in `src/types.ts`.
 
@@ -81,3 +81,13 @@ Published as `mailcheck-mcp` on npm. Two usage options:
 
 1. **MCP server** — `npx -y mailcheck-mcp` (always-on, higher token cost)
 2. **Skill** — copy `skills/mailcheck/` to skills directory (on-demand, lower token cost)
+
+## HTTP transport
+
+Set `MAILCHECK_PORT` to also expose the server over HTTP (Streamable MCP):
+
+```bash
+MAILCHECK_PORT=3000 npx -y mailcheck-mcp
+```
+
+Optional auth via `MAILCHECK_API_KEY` env var. Endpoint: `POST /mcp`, health: `GET /health`.

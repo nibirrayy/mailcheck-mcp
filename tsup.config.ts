@@ -10,6 +10,8 @@ export default defineConfig({
   external: [
     "@modelcontextprotocol/server",
     "deep-email-validator",
+    "hono",
+    "@hono/node-server",
     "zod",
     "zod/v4",
   ],

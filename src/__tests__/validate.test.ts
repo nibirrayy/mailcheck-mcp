@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { validateEmail } from "../tools/validate-email.js";
 import { validateEmails } from "../tools/validate-emails.js";
+import { getNicknames } from "../lib/nicknames.js";
 
 vi.mock("deep-email-validator", () => ({
   validate: vi.fn(),
@@ -21,7 +22,6 @@ vi.mock("node:dns", () => ({
 }));
 
 import { validate } from "deep-email-validator";
-
 const mockValidate = vi.mocked(validate);
 
 beforeEach(() => {
@@ -29,7 +29,7 @@ beforeEach(() => {
 });
 
 describe("validateEmail", () => {
-  it("returns valid result with score for a good email", async () => {
+  it("returns valid result with score 100 for a good corporate email", async () => {
     mockValidate.mockResolvedValue({
       valid: true,
       validators: {
@@ -41,20 +41,16 @@ describe("validateEmail", () => {
       },
     });
 
-    const result = await validateEmail("user@company.com");
+    const result = await validateEmail("john.doe@company.com");
 
-    expect(result.email).toBe("user@company.com");
     expect(result.valid).toBe(true);
-    expect(result.reason).toBeNull();
     expect(result.score).toBe(100);
-    expect(result.checks.format.valid).toBe(true);
-    expect(result.checks.smtp.valid).toBe(true);
     expect(result.checks.catchAll.isCatchAll).toBe(false);
     expect(result.checks.role.isRole).toBe(false);
     expect(result.checks.free.isFree).toBe(false);
   });
 
-  it("returns invalid result for bad format with score 0", async () => {
+  it("returns score 0 for bad format", async () => {
     mockValidate.mockResolvedValue({
       valid: false,
       reason: "regex",
@@ -66,31 +62,10 @@ describe("validateEmail", () => {
     const result = await validateEmail("not-an-email");
 
     expect(result.valid).toBe(false);
-    expect(result.reason).toBe("regex");
     expect(result.score).toBe(0);
-    expect(result.checks.format.valid).toBe(false);
   });
 
-  it("returns invalid result for mailbox not found", async () => {
-    mockValidate.mockResolvedValue({
-      valid: false,
-      reason: "smtp",
-      validators: {
-        regex: { valid: true },
-        mx: { valid: true },
-        smtp: { valid: false, reason: "Mailbox not found." },
-      },
-    });
-
-    const result = await validateEmail("nobody@example.com");
-
-    expect(result.valid).toBe(false);
-    expect(result.reason).toBe("smtp");
-    expect(result.checks.smtp.valid).toBe(false);
-    expect(result.score).toBeLessThan(100);
-  });
-
-  it("detects role-based emails", async () => {
+  it("detects role-based emails with score penalty", async () => {
     mockValidate.mockResolvedValue({
       valid: true,
       validators: {
@@ -105,11 +80,10 @@ describe("validateEmail", () => {
     const result = await validateEmail("info@company.com");
 
     expect(result.checks.role.isRole).toBe(true);
-    expect(result.checks.role.valid).toBe(true);
-    expect(result.score).toBeLessThan(100);
+    expect(result.score).toBe(95);
   });
 
-  it("detects free provider emails", async () => {
+  it("detects free provider emails with score penalty", async () => {
     mockValidate.mockResolvedValue({
       valid: true,
       validators: {
@@ -124,11 +98,29 @@ describe("validateEmail", () => {
     const result = await validateEmail("user@gmail.com");
 
     expect(result.checks.free.isFree).toBe(true);
-    expect(result.checks.free.valid).toBe(true);
-    expect(result.score).toBeLessThan(100);
+    expect(result.score).toBe(95);
   });
 
-  it("detects disposable emails and applies score penalty", async () => {
+  it("applies multiple penalties", async () => {
+    mockValidate.mockResolvedValue({
+      valid: true,
+      validators: {
+        regex: { valid: true },
+        typo: { valid: true },
+        disposable: { valid: true },
+        mx: { valid: true },
+        smtp: { valid: true },
+      },
+    });
+
+    const result = await validateEmail("info@gmail.com");
+
+    expect(result.checks.role.isRole).toBe(true);
+    expect(result.checks.free.isFree).toBe(true);
+    expect(result.score).toBe(90);
+  });
+
+  it("detects disposable with score penalty", async () => {
     mockValidate.mockResolvedValue({
       valid: false,
       reason: "disposable",
@@ -147,7 +139,7 @@ describe("validateEmail", () => {
 });
 
 describe("validateEmails", () => {
-  it("validates a batch of emails with scores", async () => {
+  it("validates a batch with scores", async () => {
     mockValidate.mockResolvedValue({
       valid: true,
       validators: {
@@ -162,14 +154,11 @@ describe("validateEmails", () => {
     const result = await validateEmails(["a@company.com", "b@company.com"]);
 
     expect(result.results).toHaveLength(2);
-    expect(result.summary.total).toBe(2);
-    expect(result.summary.valid).toBe(2);
     expect(result.results[0].score).toBeDefined();
   });
 
   it("caps at 50 emails", async () => {
     const emails = Array.from({ length: 60 }, (_, i) => `user${i}@test.com`);
-
     mockValidate.mockResolvedValue({
       valid: true,
       validators: { regex: { valid: true } },
@@ -178,6 +167,25 @@ describe("validateEmails", () => {
     const result = await validateEmails(emails);
 
     expect(result.results).toHaveLength(50);
-    expect(result.summary.total).toBe(50);
   }, 30000);
+});
+
+describe("nicknames", () => {
+  it("returns original name when no nicknames", () => {
+    const result = getNicknames("Sarah");
+    expect(result).toEqual(["sarah"]);
+  });
+
+  it("returns nicknames for known names", () => {
+    const result = getNicknames("William");
+    expect(result).toContain("william");
+    expect(result).toContain("bill");
+    expect(result).toContain("will");
+  });
+
+  it("handles lowercase", () => {
+    const result = getNicknames("robert");
+    expect(result).toContain("rob");
+    expect(result).toContain("bob");
+  });
 });

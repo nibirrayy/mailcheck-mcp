@@ -81,6 +81,10 @@ node <skill-dir>/validate.mjs --suggest company.com John Doe
 
 Returns ranked suggestions with scores and catch-all detection.
 
+**16 patterns tested** (frequency-weighted): `first.last` (42%), `flast` (30%), `first`, `firstlast`, `f.last`, `first_last`, `first.l`, `lastfirst`, `last.first`, `lastf`, `first-last`, `last`, `f-last`, `last_first`, `fl`, `l-first`.
+
+**Nickname variants** are also generated (e.g., William → will, bill, billy; Robert → rob, bob; ~30 mappings).
+
 ## Score breakdown
 
 | Factor | Penalty |

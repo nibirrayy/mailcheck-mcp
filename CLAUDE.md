@@ -17,3 +17,11 @@ cp -r skills/mailcheck/ .claude/skills/mailcheck/
 ```
 
 Loaded on-demand via the `skill` tool — lower token cost than the always-on MCP server.
+
+### Option 3: HTTP server
+
+```bash
+MAILCHECK_PORT=3000 npx -y mailcheck-mcp
+```
+
+Then connect via URL: `http://localhost:3000/mcp`

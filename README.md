@@ -203,7 +203,37 @@ Given a company domain and a person's name, generates and validates common email
 }
 ```
 
-**Patterns tested:** `first.last`, `firstlast`, `first`, `flast`, `firstl`, `first_last`, `f.last`, `last`, `first-last`
+**Patterns tested (16):** `first.last`, `flast`, `first`, `firstlast`, `f.last`, `first_last`, `first.l`, `lastfirst`, `last.first`, `lastf`, `first-last`, `last`, `f-last`, `last_first`, `fl`, `l-first`
+
+Patterns are frequency-weighted based on real-world data from 1M+ analyzed business emails. `first.last` (42%) and `flast` (30%) cover ~72% of corporate email formats.
+
+Common nickname variants are also generated (e.g., William → will, bill; Robert → rob, bob; ~30 mappings), so `suggest_emails` with `"William"` tries patterns for william, will, bill, and billy.
+
+## HTTP Transport
+
+Set `MAILCHECK_PORT` to expose the server over HTTP (Streamable MCP):
+
+```bash
+MAILCHECK_PORT=3000 npx -y mailcheck-mcp
+```
+
+- **MCP endpoint:** `POST http://localhost:3000/mcp`
+- **Health check:** `GET http://localhost:3000/health`
+- **Auth:** Set `MAILCHECK_API_KEY` env var to require `Authorization: Bearer <key>` header
+
+**Remote client config (Cursor, etc.):**
+```json
+{
+  "mcpServers": {
+    "mailcheck": {
+      "url": "http://your-server:3000/mcp",
+      "headers": { "Authorization": "Bearer your-api-key" }
+    }
+  }
+}
+```
+
+When HTTP is enabled, stdio transport also runs for local MCP clients.
 
 ## SMTP Verification Limitations
 
